@@ -290,6 +290,14 @@
     return css;
   }
 
+  function omitCpuPdfFields(root){
+    root.querySelectorAll('#procBody .ai-autuado').forEach(el=>{
+      const label=el.closest('label');
+      if(label)label.remove();else{const mirror=el.nextElementSibling;if(mirror?.classList.contains('bpma-print-value'))mirror.remove();el.remove();}
+    });
+    root.querySelectorAll('[data-cpu-pdf-omit]').forEach(el=>el.remove());
+  }
+
   function syncControls(source,clone){
     const src=source.querySelectorAll('input,select,textarea');
     const dst=clone.querySelectorAll('input,select,textarea');
@@ -403,6 +411,7 @@
       const source=document.querySelector(opts.selector||autoSelector())||document.body;
       const clone=source.cloneNode(true);
       syncControls(source,clone);
+    omitCpuPdfFields(clone);
 
       clone.style.setProperty('width','100%','important');
       clone.style.setProperty('max-width','100%','important');
@@ -655,6 +664,7 @@
     try{ window.BPMA_RFA_ANNEX?.rebuildPrintPages?.(); window.BPMA_RFA_FINAL_ANNEX?.rebuildPrintPages?.(); }catch{}
     const clone=source.cloneNode(true);
     syncControls(source,clone);
+    omitCpuPdfFields(clone);
     clone.querySelector('#annexPrintPages')?.remove();
     clone.querySelector('#annexManager')?.remove();
     clone.querySelector('#finalAnnexPrintPages')?.remove();
@@ -821,6 +831,7 @@
     .bpma-cpu-pdf-host .total-row td{font-weight:700!important;background:#f8faf9!important}.bpma-cpu-pdf-host .desfechos{display:flex!important;flex-wrap:wrap!important;gap:1mm 2mm!important;margin:0 0 1mm!important;font-size:7.3pt!important}.bpma-cpu-pdf-host .desfechos label{display:inline-flex!important;align-items:center!important;gap:.5mm!important;white-space:nowrap!important;margin:0!important;font-size:7.2pt!important}
     .bpma-cpu-pdf-host .ufr-wrap{display:inline-flex!important;align-items:center!important;width:auto!important;max-width:100%!important;gap:1mm!important;margin:.8mm 0!important;padding:.8mm 1.2mm!important;border:.2mm solid #bdd5cb!important;border-radius:1mm!important;background:#f7fbf9!important}.bpma-cpu-pdf-host .ufr-wrap[hidden]{display:none!important}.bpma-cpu-pdf-host .ufr-wrap label{margin:0!important;font-size:6.8pt!important}.bpma-cpu-pdf-host .ufr-field{display:flex!important;align-items:center!important;gap:.6mm!important}.bpma-cpu-pdf-host .ufr-unit{font-size:6.5pt!important;font-weight:700!important}.bpma-cpu-pdf-host .ufr-field .bpma-print-value{width:auto!important;min-width:8mm!important;text-align:center!important;font-weight:700!important}
     .bpma-cpu-pdf-host .ufr-wrap{flex-wrap:wrap!important;width:100%!important;box-sizing:border-box!important}.bpma-cpu-pdf-host .ai51-label{display:block!important;flex:1 1 100%!important;white-space:normal!important}.bpma-cpu-pdf-host .ai51-label .bpma-print-value{white-space:pre-wrap!important;overflow-wrap:anywhere!important}
+    .bpma-cpu-pdf-host [data-cpu-pdf-omit]{display:none!important}
     .bpma-cpu-pdf-host .amb-title,.bpma-cpu-pdf-host .subbox-title{background:#08765e!important;color:#fff!important;font-weight:700!important;text-align:center!important;padding:2mm!important;font-size:9.5pt!important;line-height:1.08!important}
     .bpma-cpu-pdf-host .pass-grid,.bpma-cpu-pdf-host .signature-grid{width:100%!important;max-width:100%!important}
     .bpma-cpu-pdf-host .cpu-signature-main{display:none!important}.bpma-cpu-pdf-host .signature-box{display:block!important;margin-top:5mm!important;text-align:center!important}.bpma-cpu-pdf-host .signature-line{display:block!important;width:70mm!important;margin:8mm auto 0!important;padding-top:1.5mm!important;border-top:.2mm solid #777!important;text-align:center!important;font-size:8pt!important}.bpma-cpu-pdf-host .cpu-signature-preview{display:block!important;text-align:center!important}.bpma-cpu-pdf-host .cpu-signature-preview img{display:block!important;max-width:65mm!important;max-height:15mm!important;margin:0 auto!important;object-fit:contain!important}.bpma-cpu-pdf-host .cpu-signature-preview img[hidden]{display:none!important}
@@ -834,6 +845,7 @@
     if(!source)throw new Error('Relatório CPU não encontrado.');
     const clone=source.cloneNode(true);
     syncControls(source,clone);
+    omitCpuPdfFields(clone);
     clone.querySelectorAll('.no-print,.report-final-actions,.report-final-note,script').forEach(el=>el.remove());
     return Array.from(clone.children).filter(el=>!el.matches('.no-print,.report-final-actions,.report-final-note'));
   }
@@ -904,7 +916,7 @@
       const label=cpuPdfNormalizeText(el.options?.[el.selectedIndex]?.textContent||value);
       return /^(selecione|natureza|subnatureza)$/i.test(label)?'':label;
     }
-    if(tag==='TEXTAREA')return cpuPdfNormalizeText(el.value||el.textContent||'');
+    if(tag==='TEXTAREA')return cpuPdfNormalizeText(el.value??el.textContent??'');
     if(tag==='INPUT'){
       const type=String(el.type||'text').toLowerCase();
       if(type==='checkbox'||type==='radio')return el.checked?'✓':'';
@@ -928,9 +940,11 @@
       let value=cpuPdfControlText(original);
       // O texto do label já permanece no clone; para checkbox basta o marcador.
       if(String(original.type||'').toLowerCase()==='checkbox'||String(original.type||'').toLowerCase()==='radio') value=original.checked?'✓':'';
-      span.textContent=value;
+      if(original.matches('.ai-autuado')||original.closest('[data-cpu-pdf-omit]')){span.textContent='';const label=el.closest('label');if(label)label.setAttribute('data-cpu-pdf-omit','');}
+      else span.textContent=value;
       el.replaceWith(span);
     });
+    omitCpuPdfFields(clone);
     return cpuPdfNormalizeText(clone.textContent||'');
   }
 
@@ -953,14 +967,23 @@
         .filter(Boolean);
       const free=cpuPdfControlText(concCell?.querySelector('textarea'));
       const ufr=cpuPdfControlText(concCell?.querySelector('.ufr-pb'));
+      const ai=cpuPdfControlText(concCell?.querySelector('.ai-numero'));
       const conclusion=[];
       if(checked.length)conclusion.push(checked.join(' | '));
       if(ufr && !/^0+$/.test(ufr))conclusion.push(`UFR-PB aplicadas: ${ufr}`);
+      if(ai)conclusion.push(`Nº do AI: ${ai}`);
       if(free)conclusion.push(free);
 
       const items=cpuPdfControlText(cells[3]?.querySelector('textarea,input'));
       return [vtr,nat.join('\n'),conclusion.join('\n'),items];
     });
+  }
+
+  function cpuPdfLocationText(cell){
+    if(!cell)return '';
+    const local=cpuPdfControlText(cell.querySelector('textarea,input'));
+    const municipio=cpuPdfControlText(cell.querySelector('.cpu-municipio'));
+    return [local,municipio&&municipio!=='Não informado'?`Município: ${municipio}`:''].filter(Boolean).join('\n');
   }
 
   function cpuPdfActivityRows(table){
@@ -969,7 +992,7 @@
       const select=cells[0]?.querySelector('.atividade-tipo');
       let action=cpuPdfControlText(select);
       if(select?.value==='Outros') action=cpuPdfControlText(cells[0]?.querySelector('.atividade-outro'))||'Outros';
-      return [action,cpuPdfControlText(cells[1]?.querySelector('textarea,input')),cpuPdfControlText(cells[2]?.querySelector('textarea,input')),cpuPdfControlText(cells[3]?.querySelector('input,textarea'))];
+      return [action,cpuPdfLocationText(cells[1]),cpuPdfControlText(cells[2]?.querySelector('textarea,input')),cpuPdfControlText(cells[3]?.querySelector('input,textarea'))];
     });
   }
 
@@ -978,7 +1001,7 @@
       const cells=Array.from(row.children).filter(c=>/^(TD|TH)$/i.test(c.tagName)&&!c.classList.contains('no-print'));
       return cells.slice(0,7).map((cell,i)=>{
         const ctl=cell.querySelector('select,textarea,input');
-        const value=cpuPdfControlText(ctl);
+        const value=i===3?cpuPdfLocationText(cell):cpuPdfControlText(ctl);
         if(i===5 && /^0+$/.test(value))return '';
         return value;
       });
