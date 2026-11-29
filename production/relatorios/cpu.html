@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>BPMA Digital — CPU · 5.0</title>
+<title>BPMA Digital — CPU · 5.2</title>
 <meta name="theme-color" content="#064e3b">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/png" href="https://png.pngtree.com/png-vector/20240531/ourlarge/pngtree-crested-caracara-bird-png-image_12588698.png">
@@ -1976,7 +1976,7 @@ body.cpu-signing .bpma-system-toolbar{display:none!important}
   </div>
   <div class="right-slot"><img src="../assets/pmpb.jpg" alt="Brasão PMPB"></div>
 </header>
-<div class="title-row"><h1>Relatório de Serviço CPU</h1><span class="status">Relatório completo · Versão 5.0</span></div>
+<div class="title-row"><h1>Relatório de Serviço CPU</h1><span class="status">Relatório completo · Versão 5.2</span></div>
 
 
 
@@ -2109,7 +2109,7 @@ body.cpu-signing .bpma-system-toolbar{display:none!important}
         <tbody id="ativBody">
           <tr>
             <td><div class="combo-stack"><select class="atividade-tipo" aria-label="Tipo de ação"><option value="">Selecione</option><option>Operação</option><option>Fiscalização</option><option>Patrulhamento</option><option>Apoio</option><option>Unidade de Conservação</option><option>Ação educativa</option><option>Outros</option></select><input class="atividade-outro" aria-label="Outra ação" placeholder="Outra ação" hidden></div></td>
-            <td><textarea rows="2" aria-label="Local ou município" placeholder="Local, bairro e município"></textarea></td>
+            <td><textarea rows="2" aria-label="Local ou bairro" placeholder="Local, bairro ou endereço"></textarea><label>Município<select class="cpu-municipio" aria-label="Município"><option value="">Não informado</option></select></label></td>
             <td><textarea rows="2" aria-label="Descrição da atividade" placeholder="Descreva a atividade desempenhada, resultado e informações relevantes."></textarea></td>
             <td><input aria-label="Número da ordem" placeholder="Nº da ordem"></td>
             <td class="no-print"><button type="button" class="remove-row" data-remove>Excluir</button></td>
@@ -2299,7 +2299,7 @@ body.cpu-signing .bpma-system-toolbar{display:none!important}
                 </select>
               </td>
               <td><textarea rows="2" aria-label="VTR e comandante" placeholder="VTR / CMT"></textarea></td>
-              <td><textarea rows="2" aria-label="Local do animal" placeholder="Local, bairro e município"></textarea></td>
+              <td><textarea rows="2" aria-label="Local do animal" placeholder="Local, bairro ou endereço"></textarea><label>Município<select class="cpu-municipio" aria-label="Município"><option value="">Não informado</option></select></label></td>
               <td><textarea rows="2" aria-label="Animal" placeholder="Espécie / nome comum"></textarea></td>
               <td><input type="number" min="0" max="999" value="0" inputmode="numeric" aria-label="Quantidade"></td>
               <td><textarea rows="2" aria-label="Destino do animal" placeholder="CETAS, soltura, outro destino..."></textarea></td>
@@ -2556,7 +2556,7 @@ body.cpu-signing .bpma-system-toolbar{display:none!important}
   function atividadeRow(){
     return `<tr>
       <td><div class="combo-stack"><select class="atividade-tipo"><option value="">Selecione</option><option>Operação</option><option>Fiscalização</option><option>Patrulhamento</option><option>Apoio</option><option>Unidade de Conservação</option><option>Ação educativa</option><option>Outros</option></select><input class="atividade-outro" placeholder="Outra ação" hidden></div></td>
-      <td><textarea rows="2" placeholder="Local, bairro e município"></textarea></td>
+      <td><textarea rows="2" placeholder="Local, bairro ou endereço"></textarea><label>Município<select class="cpu-municipio" aria-label="Município"><option value="">Não informado</option></select></label></td>
       <td><textarea rows="2" placeholder="Descreva a atividade desempenhada, resultado e informações relevantes."></textarea></td>
       <td><input placeholder="Nº da ordem"></td>
       <td class="no-print"><button type="button" class="remove-row" data-remove-atividade>Excluir</button></td>
@@ -2680,7 +2680,7 @@ body.cpu-signing .bpma-system-toolbar{display:none!important}
       <td><input inputmode="numeric" maxlength="5" placeholder="00000"></td>
       <td><select><option value="">Selecione</option><option>Resgate</option><option>Entrega voluntária</option><option>Apreensão avulsa</option></select></td>
       <td><textarea rows="2" placeholder="VTR / CMT"></textarea></td>
-      <td><textarea rows="2" placeholder="Local, bairro e município"></textarea></td>
+      <td><textarea rows="2" placeholder="Local, bairro ou endereço"></textarea><label>Município<select class="cpu-municipio" aria-label="Município"><option value="">Não informado</option></select></label></td>
       <td><textarea rows="2" placeholder="Espécie / nome comum"></textarea></td>
       <td><input type="number" min="0" max="999" value="0" inputmode="numeric"></td>
       <td><textarea rows="2" placeholder="CETAS, soltura, outro destino..."></textarea></td>
@@ -2743,8 +2743,10 @@ body.cpu-signing .bpma-system-toolbar{display:none!important}
 <script src="../supabase-config.js"></script>
 <script src="../supabase-auth.js?v=5.1"></script>
 <script src="../security.js"></script>
-<script src="../cpu-structure.js?v=5.1.3"></script>
-<script src="../cpu-details.js?v=5.1.3"></script>
+<script src="../municipios-pb.js?v=5.2"></script>
+<script src="../cpu-location.js?v=5.2"></script>
+<script src="../cpu-structure.js?v=5.2"></script>
+<script src="../cpu-details.js?v=5.2"></script>
 <script src="../print-helper.js?v=5.1.3"></script>
 <script src="../upgrade50.js?v=5.0"></script>
 <script src="../storage-image-opt.js?v=5.0"></script>
@@ -2926,7 +2928,7 @@ body.cpu-signing .bpma-system-toolbar{display:none!important}
     }catch(err){warn('linhas dinâmicas',err)}
 
     try{
-      const list=controls().filter(el=>!el.matches('.ai-numero,.ai-autuado'));
+      const list=controls().filter(el=>!el.matches('.ai-numero,.ai-autuado,.cpu-municipio'));
       const savedValues=!modern && Array.isArray(state.values) ? state.values : [];
       savedValues.forEach((v,i)=>{
         const el=list[i];

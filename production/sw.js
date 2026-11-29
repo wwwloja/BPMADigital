@@ -1,4 +1,4 @@
-const CACHE='bpma-digital-5.1.3.1-outline-users';
+const CACHE='bpma-digital-5.2-pesquisas';
 const SHELL=[
   '/',
   '/index.html',
@@ -13,10 +13,14 @@ const SHELL=[
   '/supabase-config.js?v=5.1.3',
   '/supabase-auth.js?v=5.1.3',
   '/supabase-users.js?v=5.1.3',
-  '/cpu-details.js?v=5.1.3',
-  '/cpu-structure.js?v=5.1.3',
+  '/cpu-details.js?v=5.2',
+  '/cpu-structure.js?v=5.2',
   '/cpu-structure.css',
-  '/stats37.js?v=5.1.3.1',
+  '/stats37.js?v=5.2',
+  '/stats-query.js?v=5.2',
+  '/cpu-location.js?v=5.2',
+  '/municipios-pb.js?v=5.2',
+  '/vendor/xlsx.full.min.js?v=5.2',
   '/upgrade50.js?v=5.1.3',
   '/upgrade50.css',
   '/local-report-store.js?v=5.1.3',

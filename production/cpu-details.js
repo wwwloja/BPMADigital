@@ -43,7 +43,27 @@ function emit(field){field.dispatchEvent(new Event('input',{bubbles:true}));fiel
 let guTimer;
 let internal=false,active=null,popup=null,suggestions=[],highlight=-1,editing=null,query='';
 function write(field,value){internal=true;field.value=value;emit(field);internal=false;}
-function animalRows(){return rows('animalBody').map(row=>({id:rowId(row),row,nome:original(row.cells[4],'textarea')[0]?.value.trim()||'',quantidade:qty(original(row,'input[type="number"]')[0]?.value)}));}
+function animalRows(){return rows('animalBody').flatMap(row=>{
+ const field=original(row.cells[4],'textarea')[0],items=itemData(field),id=rowId(row);
+ return items.length?items.map(x=>({...x,id:id+'|'+x.id,registro:id,row})): [{id,registro:id,row,nome:field?.value.trim()||'',quantidade:qty(original(row,'input[type="number"]')[0]?.value)}];
+});}
+function validationErrors(){return [...document.querySelectorAll('#animalBody [data-kind38=animal]')].flatMap(field=>{
+ const items=itemData(field);if(items.length&&field.value.split('\n').filter(x=>x.trim()).length!==items.length)return [[field,'Confira as espécies deste termo pelo botão +. Cada animal precisa de uma quantidade.']];
+ return [];
+});}
+function animalTotal(field){
+ if(field.readOnly||field.disabled)return;
+ const items=itemData(field),input=original(field.closest('tr'),'input[type="number"]')[0];
+ if(!input)return;input.readOnly=items.length>0;input.title=items.length?'Total calculado. Edite a quantidade de cada espécie no botão +.':'';
+ if(items.length)input.removeAttribute('max');
+ if(items.length)write(input,String(items.reduce((n,x)=>n+qty(x.quantidade),0)));
+}
+function prepareAnimal(field){
+ if(itemData(field).length||!field.value.trim())return;
+ const n=qty(original(field.closest('tr'),'input[type="number"]')[0]?.value);if(!n)return;
+ const entry={id:uid(),tipo:'Animais',nome:field.value.trim(),quantidade:n,unidade:'un.',linha:field.value.trim()};
+ field.dataset.items38=JSON.stringify([entry]);
+}
 function classify(field){
  const row=field.closest('tr'),cell=field.closest('td');if(!row||!cell)return '';
  if(row.closest('#procBody'))return cell.cellIndex===0?'gu':cell.cellIndex===3?'proc':'';
@@ -82,7 +102,7 @@ function draw(){
  ensurePopup();popup.hidden=false;active.setAttribute('aria-expanded','true');highlight=-1;
  const kind=active.dataset.kind38,items=itemData(active),term=norm(query);
  const recent=recentNames();suggestions=chooseList(active).filter(x=>norm(x.nome).includes(term)||norm(x.tipo).includes(term)).sort((a,b)=>{if(term)return Number(norm(b.nome).startsWith(term))-Number(norm(a.nome).startsWith(term));const ai=recent.indexOf(a.nome),bi=recent.indexOf(b.nome);return (ai<0?999:ai)-(bi<0?999:bi)});
- popup.innerHTML=`<div class="bpma38-caption">${kind==='gu'?'Guarnições do quadro 1':kind==='animal'?'Escolha o animal':'Adicionar item'}<button type="button" data-close38 aria-label="Fechar">×</button></div><input type="search" data-search39 value="${esc(query)}" placeholder="Buscar nas sugestões…" aria-label="Buscar nas sugestões" style="width:100%;padding:10px;margin:7px 0;border:1px solid #cedcd4;border-radius:6px"><small class="bpma38-hint">Selecione ou use Incluir outro. Você também pode escrever no campo do relatório.</small>${items.length?`<div class="bpma38-managed">${items.map(x=>`<div><span>${esc(x.linha||format(x))}</span><button type="button" data-edit38="${esc(x.id)}" aria-label="Editar ${esc(x.nome)}">Editar</button><button type="button" data-remove38="${esc(x.id)}" aria-label="Excluir ${esc(x.nome)}">×</button></div>`).join('')}</div>`:''}<div class="bpma38-options" role="listbox">${suggestions.map((x,i)=>`<button type="button" role="option" data-choice38="${i}">${esc(x.nome)}${kind==='proc'?`<small>${esc(x.tipo)}</small>`:''}</button>`).join('')||'<small>Nenhum item encontrado. Escolha “Incluir outro”.</small>'}</div><button type="button" data-other38>+ Incluir outro</button>`;
+ popup.innerHTML=`<div class="bpma38-caption">${kind==='gu'?'Guarnições do quadro 1':kind==='animal'?'Animais deste termo':'Adicionar item'}<button type="button" data-close38 aria-label="Fechar">×</button></div><input type="search" data-search39 value="${esc(query)}" placeholder="Buscar nas sugestões…" aria-label="Buscar nas sugestões" style="width:100%;padding:10px;margin:7px 0;border:1px solid #cedcd4;border-radius:6px"><small class="bpma38-hint">${kind==='animal'?'Adicione cada espécie com sua quantidade. Use Editar para corrigir os itens. O total é calculado automaticamente.':'Selecione ou use Incluir outro. Você também pode escrever no campo do relatório.'}</small>${items.length?`<div class="bpma38-managed">${items.map(x=>`<div><span>${esc(x.linha||format(x))}</span><button type="button" data-edit38="${esc(x.id)}" aria-label="Editar ${esc(x.nome)}">Editar</button><button type="button" data-remove38="${esc(x.id)}" aria-label="Excluir ${esc(x.nome)}">×</button></div>`).join('')}</div>`:''}<div class="bpma38-options" role="listbox">${suggestions.map((x,i)=>`<button type="button" role="option" data-choice38="${i}">${esc(x.nome)}${kind==='proc'?`<small>${esc(x.tipo)}</small>`:''}</button>`).join('')||'<small>Nenhum item encontrado. Escolha “Incluir outro”.</small>'}</div><button type="button" data-other38>+ Incluir outro</button>`;
  position();
 }
 function open(field,reset=true){if(!editable(field))return;active=field;query=reset?'':query;editing=null;draw();}
@@ -101,7 +121,7 @@ function form(item){
  const type=item.tipo||(kind==='arma'?'Armas':kind==='veiculo'?'Veículos':'Animais');
  const name=item.nome==='Outros'?'':item.nome;
  const opts=(values,current)=>values.map(x=>`<option ${x===current?'selected':''}>${esc(x)}</option>`).join('');
- popup.innerHTML=`<div class="bpma38-caption">${editing?'Editar item':'Confirmar item'}<button type="button" data-close38 aria-label="Fechar">×</button></div><form id="bpma38-form"><label>Descrição<input name="nome" value="${esc(name)}" required autocomplete="off"></label>${kind==='proc'?`<label>Categoria<select name="tipo">${opts(['Animais','Veículos','Materiais'],type)}</select></label>`:`<input type="hidden" name="tipo" value="${esc(type)}">`}${kind==='animal'?`<label>Quantidade<input name="animalQuantidade" type="number" inputmode="numeric" min="1" max="999" step="1" value="${original(active.closest('tr'),'input[type=number]')[0]?.value>0?original(active.closest('tr'),'input[type=number]')[0].value:1}" required></label>`:''}${kind==='gu'||kind==='animal'?'':`<div class="bpma38-inline"><label>Quantidade<input name="quantidade" type="number" min="0.001" step="any" value="${esc(item.quantidade||1)}" required></label><label>Unidade<select name="unidade">${opts(['un.','kg','m³','L','m'],item.unidade||'un.')}</select></label></div>${kind==='arma'?`<label>Calibre<input name="calibre" list="bpma38-calibres" value="${esc(item.calibre||'')}" required><datalist id="bpma38-calibres">${catalog.calibres.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist></label>`:''}<label>Identificação / observação<input name="identificacao" value="${esc(item.identificacao||'')}"></label>${kind==='proc'?`<label data-link38-wrap>Animal já registrado<select name="vinculo"><option value="">Ainda não registrado</option>${animalRows().filter(x=>x.nome&&x.quantidade>0).map(x=>`<option value="${esc(x.id)}" ${item.vinculo===x.id?'selected':''}>${esc(x.nome)} · ${x.quantidade}</option>`).join('')}</select></label><label data-counted38-wrap><input type="checkbox" name="jaContado" ${item.jaContado?'checked':''}>Veículo já contado na ordem pública</label>`:''}`}<div class="bpma38-formactions"><button type="button" data-back38>Voltar</button><button type="submit">${editing?'Salvar alteração':'Adicionar'}</button></div><small role="status" id="bpma38-error"></small></form>`;
+ popup.innerHTML=`<div class="bpma38-caption">${editing?'Editar item':'Confirmar item'}<button type="button" data-close38 aria-label="Fechar">×</button></div><form id="bpma38-form"><label>Descrição<input name="nome" value="${esc(name)}" required autocomplete="off"></label>${kind==='proc'?`<label>Categoria<select name="tipo">${opts(['Animais','Veículos','Materiais'],type)}</select></label>`:`<input type="hidden" name="tipo" value="${esc(type)}">`}${kind==='animal'?`<label>Quantidade<input name="animalQuantidade" type="number" inputmode="numeric" min="1" max="999" step="1" value="${esc(item.quantidade||1)}" required></label>`:''}${kind==='gu'||kind==='animal'?'':`<div class="bpma38-inline"><label>Quantidade<input name="quantidade" type="number" min="0.001" step="any" value="${esc(item.quantidade||1)}" required></label><label>Unidade<select name="unidade">${opts(['un.','kg','m³','L','m'],item.unidade||'un.')}</select></label></div>${kind==='arma'?`<label>Calibre<input name="calibre" list="bpma38-calibres" value="${esc(item.calibre||'')}" required><datalist id="bpma38-calibres">${catalog.calibres.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist></label>`:''}<label>Identificação / observação<input name="identificacao" value="${esc(item.identificacao||'')}"></label>${kind==='proc'?`<label data-link38-wrap>Animal já registrado<select name="vinculo"><option value="">Ainda não registrado</option>${animalRows().filter(x=>x.nome&&x.quantidade>0).map(x=>`<option value="${esc(x.id)}" ${item.vinculo===x.id?'selected':''}>${esc(x.nome)} · ${x.quantidade}</option>`).join('')}</select></label><label data-counted38-wrap><input type="checkbox" name="jaContado" ${item.jaContado?'checked':''}>Veículo já contado na ordem pública</label>`:''}`}<div class="bpma38-formactions"><button type="button" data-back38>Voltar</button><button type="submit">${editing?'Salvar alteração':'Adicionar'}</button></div><small role="status" id="bpma38-error"></small></form>`;
  formVisibility();position();popup.querySelector('[name="nome"]')?.focus();
 }
 function formVisibility(){
@@ -112,6 +132,7 @@ function formVisibility(){
  const counted=f.querySelector('[data-counted38-wrap]');if(counted)counted.hidden=type!=='Veículos';
 }
 function syncTotal(field,oldItems,newItems){
+ if(field.dataset.kind38==='animal'){animalTotal(field);if(!newItems.length)write(original(field.closest('tr'),'input[type=number]')[0],'0');return;}
  if(field.dataset.kind38!=='arma')return;
  const total=original(field.closest('tr'),'input')[0];if(!total)return;
  const sum=a=>a.reduce((n,x)=>n+qty(x.quantidade),0);write(total,Math.max(0,qty(total.value)-sum(oldItems)+sum(newItems)));
@@ -135,7 +156,7 @@ function clear(field){
  if(!editable(field))return;
  const items=itemData(field);delete field.dataset.items38;delete field.dataset.gu38;delete field.dataset.guSource38;delete field.closest('tr').dataset.gu37;
  write(field,'');syncTotal(field,items,[]);
- if(field.dataset.kind38==='animal'){const q=original(field.closest('tr'),'input[type="number"]')[0];if(q)write(q,'0');}
+ if(field.dataset.kind38==='animal'){const q=original(field.closest('tr'),'input[type="number"]')[0];if(q){q.readOnly=false;write(q,'0');}}
  close();
 }
 function findGu(field){if(!field)return null;const key=field.dataset.gu38||field.closest('tr')?.dataset.gu37,source=field.dataset.guSource38;return guarnicoes().find(x=>x.id===key||x.aliases.includes(key)||x.aliases.includes(source));}
@@ -169,7 +190,7 @@ function enhance(){
    const wrap=document.createElement('div');wrap.className='bpma38-field';field.parentElement.insertBefore(wrap,field);wrap.appendChild(field);
    const tools=document.createElement('div');tools.className='bpma-data-tools bpma38-toolbar no-print';tools.innerHTML='<button type="button" data-open38 title="Selecionar ou adicionar" aria-label="Selecionar ou adicionar">+</button><button type="button" data-clear38 title="Limpar campo" aria-label="Limpar campo">×</button>';wrap.appendChild(tools);
   }
- });refreshGU();
+ });document.querySelectorAll('[data-kind38=animal]').forEach(animalTotal);refreshGU();
 }
 function location(field){const row=field.closest('tr'),body=row?.parentElement,table=field.closest('table');return {table:table?.id,row:[...body.children].indexOf(row),cell:field.closest('td').cellIndex,kind:field.dataset.kind38};}
 function locate(x){const table=document.getElementById(x.table),row=table?.querySelectorAll('tbody tr')[x.row];return row?original(row.cells[x.cell],'textarea')[0]:null;}
@@ -191,8 +212,8 @@ function restore37(data){
  (data?.animal||[]).forEach((x,i)=>{const row=rows('animalBody')[i];if(row){row.dataset.row37=x.id;row.dataset.gu37=x.gu||'';}});
 }
 function stats(){
- const animals=animalRows(),animais=animals.filter(x=>x.quantidade>0).map(x=>({nome:x.nome||'Não informado',quantidade:x.quantidade,origem:original(x.row,'select')[0]?.value||'Não informada',destino:original(x.row.cells[6],'textarea')[0]?.value.trim()||'Não informado'}));
- const data={version:3,animais,armas:[],veiculos:[],materiais:[],guarnicoes:guarnicoes(),acoes:[]};
+ const animals=animalRows(),animais=animals.filter(x=>x.quantidade>0).map(x=>({nome:x.nome||'Não informado',quantidade:x.quantidade,registro:x.registro,termo:original(x.row.cells[0],'input')[0]?.value||'',origem:original(x.row,'select')[0]?.value||'Não informada',municipio:window.BPMA_LOCATION?.municipio(x.row)||'',local:original(x.row.cells[3],'textarea')[0]?.value||'',vtr:original(x.row.cells[2],'textarea')[0]?.value||'',destino:original(x.row.cells[6],'textarea')[0]?.value.trim()||'Não informado'}));
+ const data={version:4,atividades:window.BPMA_LOCATION?.activities()||[],animais,armas:[],veiculos:[],materiais:[],guarnicoes:guarnicoes(),acoes:[]};
  const weapon=document.querySelector('#tblObjetosPreview tbody tr');
  if(weapon)data.armas=itemData(original(weapon,'textarea')[0]);
  const vehicle=document.querySelector('#tblVeiculosObjetosPreview tbody tr');
@@ -201,13 +222,13 @@ function stats(){
   const field=original(row.cells[0],'textarea')[0],gu=findGu(field),cat=original(row,'.natureza-cat')[0]?.value||'',conclusion=original(row.cells[2],'textarea')[0]?.value.trim();
   if(cat||conclusion||field?.value.trim())data.acoes.push({vtr:gu?.vtr||'Não vinculada',autuante:gu?.autuante||field?.value.trim()||'Não vinculado',turno:'',natureza:cat||'Não informada',procAdm:!!row.querySelector('[data-proc-adm]')?.checked,numeroAI:row.querySelector('[data-proc-adm]')?.checked?row.querySelector('.ai-numero')?.value.trim()||'':'',autuado:row.querySelector('[data-proc-adm]')?.checked?row.querySelector('.ai-autuado')?.value.trim()||'':'',ufrPb:row.querySelector('[data-proc-adm]')?.checked?qty(row.querySelector('.ufr-pb')?.value):0});
   itemData(original(row.cells[3],'textarea')[0]).forEach(x=>{
-   if(x.tipo==='Animais'&&!animals.some(a=>a.id===x.vinculo&&a.quantidade>0))data.animais.push({...x,origem:'Apreensão em ação ambiental',destino:'Ver ação ambiental'});
+   if(x.tipo==='Animais'&&!animals.some(a=>(a.id===x.vinculo||a.registro===x.vinculo)&&a.quantidade>0))data.animais.push({...x,registro:rowId(row),origem:'Apreensão em ação ambiental',destino:'Ver ação ambiental'});
    if(x.tipo==='Veículos'&&!x.jaContado)data.veiculos.push({...x,situacao:'Apreendido em ação ambiental'});
    if(x.tipo==='Materiais')data.materiais.push(x);
   });
  });return data;
 }
-function applyStats(s){if(!s.detalhamento||s.detalhamento.version<2)return;const animals=s.detalhamento.animais;s.ambientais.animaisTotal=animals.reduce((n,x)=>n+qty(x.quantidade),0);s.ambientais.apreensaoQtd=animals.filter(x=>['Apreensão avulsa','Apreensão em ação ambiental'].includes(x.origem)).reduce((n,x)=>n+qty(x.quantidade),0);}
+function applyStats(s){if(!s.detalhamento||s.detalhamento.version<2)return;const animals=s.detalhamento.animais;s.ambientais.animaisTotal=animals.reduce((n,x)=>n+qty(x.quantidade),0);s.ambientais.resgateQtd=animals.filter(x=>x.origem==='Resgate').reduce((n,x)=>n+qty(x.quantidade),0);s.ambientais.entregaQtd=animals.filter(x=>x.origem==='Entrega voluntária').reduce((n,x)=>n+qty(x.quantidade),0);s.ambientais.apreensaoQtd=animals.filter(x=>['Apreensão avulsa','Apreensão em ação ambiental'].includes(x.origem)).reduce((n,x)=>n+qty(x.quantidade),0);}
 function aggregate(rs,key,label){const map=new Map();rs.forEach(r=>(r.stats?.detalhamento?.[key]||[]).forEach(x=>{const k=label(x);map.set(k,(map.get(k)||0)+qty(x.quantidade))}));return [...map].sort((a,b)=>b[1]-a[1]);}
 function render(rs){return window.BPMA_STATS37?window.BPMA_STATS37.render(rs,rs,{},'todos'):'';}
 function styles(){if(document.getElementById('bpma38-style'))return;const style=document.createElement('style');style.id='bpma38-style';style.textContent=`.bpma38-field{position:relative}.bpma38-field>textarea{padding-right:35px!important}.bpma38-toolbar{position:absolute;right:3px;top:3px;display:flex;flex-direction:column;gap:1px}.bpma38-toolbar button{width:24px;height:23px;padding:0!important;border:0!important;border-radius:4px;background:transparent!important;color:#537466;font:17px Arial!important;cursor:pointer}.bpma38-field>textarea[readonly]~.bpma38-toolbar,.bpma38-field>textarea[disabled]~.bpma38-toolbar{display:none}.bpma38-toolbar button:hover{background:#eef4f0!important}#bpma38-popup{position:fixed;z-index:100000;overflow:auto;box-sizing:border-box;background:white;border:1px solid #cedcd4;border-radius:7px;box-shadow:0 5px 18px #14392b26;padding:8px;font:12px Arial;color:#254e3b}#bpma38-popup[hidden]{display:none!important}#bpma38-popup *{box-sizing:border-box}#bpma38-popup button{cursor:pointer;font:12px Arial;border:1px solid #dce6df;border-radius:4px;background:#fff;color:#24543d;padding:6px 8px}#bpma38-popup .bpma38-caption{display:flex;justify-content:space-between;align-items:center;font-weight:bold}#bpma38-popup .bpma38-caption button{border:0;font-size:18px;padding:2px 6px}.bpma38-hint{display:block;color:#65776c;font-size:10px;margin:4px 0}.bpma38-options{max-height:220px;overflow:auto;display:grid;gap:2px}.bpma38-options button{text-align:left;border:0!important;display:flex;justify-content:space-between;gap:8px}.bpma38-options button:hover,.bpma38-options button[aria-selected=true]{background:#edf5f0!important}.bpma38-options small{color:#78867d;font-size:10px}.bpma38-managed{border-bottom:1px solid #e4ece6;margin:6px 0;padding:4px 0}.bpma38-managed>div{display:flex;gap:4px;align-items:center;margin:4px 0}.bpma38-managed span{flex:1;overflow-wrap:anywhere}.bpma38-managed button{padding:3px 5px!important}#bpma38-popup form label{display:block;margin:7px 0}#bpma38-popup form input:not([type=checkbox]):not([type=hidden]),#bpma38-popup form select{display:block;width:100%;min-height:31px;border:1px solid #d5e0d9;border-radius:4px;padding:5px;background:#fff;color:#173a2a;font:12px Arial}#bpma38-popup form [hidden]{display:none!important}.bpma38-inline{display:flex;gap:8px}.bpma38-inline>label{flex:1}.bpma38-formactions{display:flex;justify-content:space-between;margin-top:9px}#bpma38-error{display:block;color:#a51d29;margin-top:6px}@media print{#bpma38-popup,.bpma38-toolbar{display:none!important}.bpma38-field>textarea{padding-right:initial!important}}`;document.head.appendChild(style);}
@@ -218,6 +239,7 @@ document.addEventListener('input',e=>{
  if(e.target.closest('#recursosBody')){clearTimeout(guTimer);guTimer=setTimeout(refreshGU,200);return;}
  if(e.target.classList?.contains('bpma38-source')){
   const field=e.target;
+  if(field.dataset.kind38==='animal')animalTotal(field);
   if(field.dataset.kind38==='gu'){delete field.dataset.gu38;delete field.dataset.guSource38;delete field.closest('tr').dataset.gu37;query=field.value;}
   else{field.dataset.items38=JSON.stringify(itemData(field));const line=currentLine(field);query=itemData(field).some(x=>(x.linha||format(x))===line.text)?'':line.text;}
   active=field;editing=null;draw();
@@ -249,8 +271,11 @@ document.addEventListener('submit',e=>{
  const amount=linked?.quantidade||Number(get('quantidade')),name=linked?.nome||nome;
  const fail=msg=>{document.getElementById('bpma38-error').textContent=msg};
  if(!name)return fail('Informe a descrição.');
- if(kind==='animal'){const n=Number(get('animalQuantidade'));if(!Number.isInteger(n)||n<1||n>999)return fail('Informe uma quantidade de 1 a 999.');write(original(active.closest('tr'),'input[type=number]')[0],String(n));}
- if(kind==='gu'||kind==='animal'){remember(name);write(active,name);delete active.dataset.gu38;delete active.dataset.guSource38;delete active.closest('tr').dataset.gu37;close();return;}
+ if(kind==='animal'){
+  const n=Number(get('animalQuantidade'));if(!Number.isInteger(n)||n<1||n>999)return fail('Informe uma quantidade de 1 a 999.');
+  prepareAnimal(active);remember(name);commit(active,{id:editing?.id||uid(),tipo:'Animais',nome:name,quantidade:n,unidade:'un.'},editing?.id);query='';editing=null;draw();return;
+ }
+ if(kind==='gu'){remember(name);write(active,name);delete active.dataset.gu38;delete active.dataset.guSource38;delete active.closest('tr').dataset.gu37;close();return;}
  if(!Number.isFinite(amount)||amount<=0||(type!=='Materiais'&&!Number.isInteger(amount)))return fail('Informe quantidade válida; animais, armas e veículos exigem números inteiros.');
  const calibre=get('calibre').trim();if(kind==='arma'&&(!calibre||calibre==='Outros'))return fail('Informe o calibre ou Não identificado.');
  const entry={id:editing?.id||uid(),tipo:type,nome:name,quantidade:amount,unidade:type==='Materiais'?get('unidade'):'un.',calibre,identificacao:get('identificacao').trim(),vinculo:linked?.id||'',jaContado:type==='Veículos'&&f.elements.jaContado?.checked===true};
@@ -266,5 +291,5 @@ document.addEventListener('keydown',e=>{
 window.visualViewport?.addEventListener('resize',position);window.visualViewport?.addEventListener('scroll',position);
 window.addEventListener('resize',position);window.addEventListener('scroll',position,true);window.addEventListener('beforeprint',close);
 document.addEventListener('DOMContentLoaded',()=>{styles();enhance();['recursosBody','procBody','animalBody'].forEach(id=>{const el=document.getElementById(id);if(el)new MutationObserver(enhance).observe(el,{childList:true});});});
-window.BPMA_CPU_DETAIL={catalog,guarnicoes,stats,applyStats,capture,restore,capture37,restore37,capture38,restore38,aggregate,render,format,reconcile,lineIndex,commit,remove,migrate};
+window.BPMA_CPU_DETAIL={validationErrors,catalog,guarnicoes,stats,applyStats,capture,restore,capture37,restore37,capture38,restore38,aggregate,render,format,reconcile,lineIndex,commit,remove,migrate};
 })();
