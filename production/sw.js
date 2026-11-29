@@ -1,4 +1,4 @@
-const CACHE='bpma-digital-5.3.1-cpu-pdf';
+const CACHE='bpma-digital-5.3.2-busca-ai';
 const SHELL=[
   '/',
   '/index.html',
@@ -18,8 +18,9 @@ const SHELL=[
   '/cpu-structure.css',
   '/stats37.js?v=5.2',
   '/stats-query.js?v=5.3',
-  '/stats-dashboard.js?v=5.3',
-  '/stats-dashboard.css?v=5.3',
+  '/stats-ai.js?v=5.3.2',
+  '/stats-dashboard.js?v=5.3.2',
+  '/stats-dashboard.css?v=5.3.2',
   '/cpu-location.js?v=5.2',
   '/municipios-pb.js?v=5.2',
   '/vendor/xlsx.full.min.js?v=5.2',
